@@ -495,8 +495,8 @@ head(sample.meta(sub4))
     ## 1 ASP   D          1
     ## 2 ASP   D          2
     ## 3 ASP   D          3
-    ## 5 ASP   D          5
-    ## 8 ASP   D          8
+    ## 4 ASP   D          5
+    ## 5 ASP   D          8
 
 ``` r
 
@@ -877,7 +877,7 @@ str(stats)
     ##   .. ..$ sample.facet   : chr [1:121] "pop" "pop" "pop" "pop" ...
     ##   .. ..$ sample.subfacet: chr [1:121] "ASP" "ASP" "ASP" "ASP" ...
     ##   .. ..$ S              : num [1:121] 9 10 8 8 7 8 10 8 7 11 ...
-    ##   .. ..- attr(*, ".internal.selfref")=<pointer: 0x5ff937165190> 
+    ##   .. ..- attr(*, ".internal.selfref")=<pointer: 0x6078df69d190> 
     ##   ..$ matrices:List of 2
     ##   .. ..$ ASP:List of 1
     ##   .. .. ..$ groupIX:List of 2
