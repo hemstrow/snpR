@@ -469,26 +469,26 @@ subset_snpR_data <- function(x, .snps = 1:nsnps(x), .samps = 1:nsamps(x), ..., .
       dat <- .add.facets.snpR.data(dat, x@facets[-which(x@facets == ".base")])
     }
     
-    if(length(x@sn$sn) != 0){
-      sn <- x@sn$sn[,-c(1:(ncol(x@snp.meta) - 1))]
-      sn <- sn[snps, samps]
-      sn <- cbind(dat@snp.meta[,-ncol(dat@snp.meta)], sn)
-      dat@sn <- list(type = x@sn$type, sn = sn)
-    }
+    # if(length(x@sn$sn) != 0){
+    #   sn <- x@sn$sn[,-c(1:(ncol(x@snp.meta) - 1))]
+    #   sn <- sn[snps, samps]
+    #   sn <- cbind(dat@snp.meta[,-ncol(dat@snp.meta)], sn)
+    #   dat@sn <- list(type = x@sn$type, sn = sn)
+    # }
     
     warning("Since samples were subset, any stats will need to be recalculated.\n")
     return(dat)
   }
   else{
-    if(!is.null(x@sn$sn)){
-      sn <- x@sn$sn[,-c(1:(ncol(x@snp.meta) - 1))]
-      sn <- sn[snps,]
-      sn <- cbind(snp.meta(x)[snps,-ncol(x@snp.meta)], sn)
-      sn <- list(type = x@sn$type, sn = sn)
-    }
-    else{
-      sn <- list()
-    }
+    # if(!is.null(x@sn$sn)){
+    #   sn <- x@sn$sn[,-c(1:(ncol(x@snp.meta) - 1))]
+    #   sn <- sn[snps,]
+    #   sn <- cbind(snp.meta(x)[snps,-ncol(x@snp.meta)], sn)
+    #   sn <- list(type = x@sn$type, sn = sn)
+    # }
+    # else{
+    #   sn <- list()
+    # }
     
     # change snps and samps to snp and sample IDs
     keep.rows <- snps
@@ -512,7 +512,7 @@ subset_snpR_data <- function(x, .snps = 1:nsnps(x), .samps = 1:nsamps(x), ..., .
                   facet.type = x@facet.type,
                   stats = x@stats[x@stats$.snp.id %in% snps,, drop = FALSE],
                   pairwise.stats = x@pairwise.stats[x@pairwise.stats$.snp.id %in% snps,, drop = FALSE],
-                  sn = sn,
+                  # sn = sn,
                   names = x@names,
                   row.names = x@row.names[keep.rows])
     

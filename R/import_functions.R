@@ -951,7 +951,6 @@
                                   snp.meta),
                     snp.form = as.numeric(NA),
                     row.names = 1:nrow(sync),
-                    sn = list(sn = NULL, type = NULL),
                     facets = c(".base", colnames(sample.meta)[1]),
                     facet.type = c(".base", colnames(sample.meta)[1]),
                     calced_stats = list(),
@@ -1139,7 +1138,6 @@ read_non_biallelic <- function(genotypes, snp.meta = NULL, sample.meta = NULL, h
                                   snp.meta),
                     snp.form = nchar(genotypes[1,1]), 
                     row.names = rownames(genotypes),
-                    sn = list(sn = NULL, type = NULL),
                     facets = ".base",
                     facet.type = ".base",
                     citations = list(snpR = list(key = "hemstromSnpRUserFriendly2023", details = "snpR package")))

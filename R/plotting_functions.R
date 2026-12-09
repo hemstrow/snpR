@@ -722,35 +722,13 @@ plot_clusters <- function(x, facets = NULL, plot_type = "pca", check_duplicates 
   bi_allelic <- .is.bi_allelic(x)
   if((length(plot_type) == 1 & plot_type[1] != "dapc") | length(plot_type) > 1){
     if(bi_allelic){
-      # check for matching sn plot:
-      if(length(x@sn$sn) != 0){
-        if(x@sn$type != interpolation_method){
-          suppressWarnings(x@sn$sn <- format_snps(x, "sn", interpolate = interpolation_method, ncp = ncp, ncp.max = ncp.max))
-          x@sn$type <- interpolation_method
-        }
-      }
-      else{
-        suppressWarnings(x@sn$sn <- format_snps(x, "sn", interpolate = interpolation_method, ncp = ncp, ncp.max = ncp.max))
-        x@sn$type <- interpolation_method
-      }
       
-      sn <- x@sn$sn
+      sn <- format_snps(x, "sn", interpolate = interpolation_method, ncp = ncp, ncp.max = ncp.max)
       sn <- sn[,-c(1:(ncol(x@snp.meta) - 1))]
       meta <- x@sample.meta
     }
     else{
-      if(length(x@sn$sn) != 0){
-        if(x@sn$type != interpolation_method){
-          suppressWarnings(x@sn$sn <- format_snps(x, "pa", interpolate = interpolation_method, ncp = ncp, ncp.max = ncp.max))
-          x@sn$type <- interpolation_method
-        }
-      }
-      else{
-        suppressWarnings(x@sn$sn <- format_snps(x, "pa", interpolate = interpolation_method, ncp = ncp, ncp.max = ncp.max))
-        x@sn$type <- interpolation_method
-      }
-      
-      sn <- x@sn$sn
+      sn <- format_snps(x, "pa", interpolate = interpolation_method, ncp = ncp, ncp.max = ncp.max)
       sn <- t(sn[,-c(1:(ncol(x@sample.meta) - 1))])
       meta <- x@sample.meta
     }

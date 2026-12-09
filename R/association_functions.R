@@ -140,19 +140,7 @@ run_genomic_prediction <- function(x, facets = NULL, response, iterations,
       handle <- .rand_strings(1, length = 10)
     }
     
-    
-    if(length(sub.x@sn$sn) != 0){
-      if(sub.x@sn$type != interpolate){
-        suppressWarnings(sub.x@sn$sn <- format_snps(sub.x, "sn", interpolate = interpolate, ncp = ncp, ncp.max = ncp.max))
-        sub.x@sn$type <- interpolate
-      }
-    }
-    else{
-      suppressWarnings(sub.x@sn$sn <- format_snps(sub.x, "sn", interpolate = interpolate, ncp = ncp, ncp.max = ncp.max))
-      sub.x@sn$type <- interpolate
-    }
-    
-    sn <- sub.x@sn$sn
+    sn <- format_snps(sub.x, "sn", interpolate = interpolate, ncp = ncp, ncp.max = ncp.max)
     sn <- sn[,-c(1:(ncol(sub.x@snp.meta) - 1))]
     
     # prepare the BGLR input
@@ -377,17 +365,7 @@ cross_validate_genomic_prediction <- function(x, response, iterations = 10000,
 
   # check accuracy
   cross.samples <- (1:ncol(x))[-sort(model.samples)]
-  if(length(x@sn$sn) != 0){
-    if(x@sn$type != interpolate){
-      suppressWarnings(x@sn$sn <- format_snps(x, "sn", interpolate = interpolate))
-      x@sn$type <- interpolate
-    }
-  }
-  else{
-    suppressWarnings(x@sn$sn <- format_snps(x, "sn", interpolate = interpolate))
-    x@sn$type <- interpolate
-  }
-  whole.sn <- x@sn$sn
+  suppressWarnings(whole.sn <- format_snps(x, "sn", interpolate = interpolate))
   whole.sn <- whole.sn[,-(1:(ncol(x@snp.meta) - 1))]
   whole.sn <- .interpolate_sn(whole.sn)
   new.sn <- whole.sn[,cross.samples]
@@ -979,17 +957,7 @@ run_random_forest <- function(x, facets = NULL, response, formula = NULL,
   run_ranger <- function(sub.x, .formula = NULL, par = FALSE,...){
     #================grab data=====================
     ## sn format
-    if(length(sub.x@sn$sn) != 0){
-      if(sub.x@sn$type != interpolate){
-        sn <- format_snps(sub.x, "sn", interpolate = interpolate, ncp = ncp, ncp.max = ncp.max)
-      }
-      else{
-        sn <- sub.x@sn$sn
-      }
-    }
-    else{
-      sn <- format_snps(sub.x, "sn", interpolate = interpolate, ncp = ncp, ncp.max = ncp.max)
-    }
+    sn <- format_snps(sub.x, "sn", interpolate = interpolate, ncp = ncp, ncp.max = ncp.max)
     sn <- sn[,-c(which(colnames(sn) %in% colnames(sub.x@snp.meta)))]
     sn <- t(sn)
 

@@ -3261,8 +3261,6 @@ calc_pairwise_ld <- function(x, facets = NULL, subfacets = NULL, ss = FALSE,
   
   suppressMessages(x <- .add.facets.snpR.data(x, facets))
   tasks <- .get.task.list(x, facets)
-  x@sn$sn <- format_snps(x, "sn", interpolate = F)
-  x@sn$type <- "FALSE"
   
   if(verbose){cat("Beginning LD calculation...\n")}
   # run the loop
@@ -3284,8 +3282,10 @@ calc_pairwise_ld <- function(x, facets = NULL, subfacets = NULL, ss = FALSE,
                                               subfacets = tasks[i,2],
                                               snp.facets = tasks[i,3],
                                               snp.subfacets = tasks[i,4]))
+      sn <- format_snps(y, "sn", interpolate = F)
       
-      out <- .do_CLD(y@sn$sn[,-c(1:(ncol(y@snp.meta) - 1))], y@snp.meta, tasks[i, 1], tasks[i, 2])
+      
+      out <- .do_CLD(sn[,-c(1:(ncol(y@snp.meta) - 1))], y@snp.meta, tasks[i, 1], tasks[i, 2])
       
       # extract
       matrix_storage[[i]] <- list(CLD = out$LD_matrix, S = out$S)
@@ -3311,8 +3311,9 @@ calc_pairwise_ld <- function(x, facets = NULL, subfacets = NULL, ss = FALSE,
                                                                               subfacets = tasks[i,2],
                                                                               snp.facets = tasks[i,3],
                                                                               snp.subfacets = tasks[i,4]))))
+      sn <- format_snps(y, "sn", interpolate = F)
       
-      geno.storage[[i]] <- list(geno = y@sn$sn[,-c(1:(ncol(y@snp.meta) - 1))], snp.meta = y@snp.meta)
+      geno.storage[[i]] <- list(geno = sn[,-c(1:(ncol(y@snp.meta) - 1))], snp.meta = y@snp.meta)
     }
     
     # split up
