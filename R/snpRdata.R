@@ -159,7 +159,6 @@ NULL
 #'@slot pop.stats data.frame, all calculated population level summary stats.
 #'@slot pairwise.LD nested list of matrices, all calculated pairwise LD stats.
 #'@slot window.bootstraps data.frame, all calculated bootstraps
-#'@slot sn list, contains sn formatted data if calculated
 #'@slot calced_stats list, contains information on what statistics have been
 #'  calculated for which facets
 #'@slot allele_frequency_matrices list of matrices, allele frequency matrices if
@@ -219,7 +218,6 @@ snpRdata <- setClass(Class = 'snpRdata', slots = c(sample.meta = "data.frame",
                           pop.stats = data.table::data.table(NULL),
                           pairwise.LD = vector("list"),
                           window.bootstraps = data.table::data.table(NULL),
-                          sn = vector("list"),
                           calced_stats = vector("list"),
                           filters = data.frame(NULL),
                           allele_frequency_matrices = vector("list"),
@@ -348,8 +346,6 @@ snpRdata <- setClass(Class = 'snpRdata', slots = c(sample.meta = "data.frame",
 #'  data (see \code{\link{calc_pairwise_ld}} for more information).
 #'  * window.bootstraps: data.frame/table containing all calculated
 #'  bootstraps for sliding window statistics.
-#'  * sn: list containing "sn",
-#'  sn formatted data, and "type" type of interpolation.
 #'  * calced_stats:
 #'  Named list of named character vectors that tracks the calculated statistics
 #'  for each facet (see \code{\link{calc_genetic_distances}} for more

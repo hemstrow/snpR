@@ -57,8 +57,6 @@ the order of snps in that data)}
 
 \item{\code{window.bootstraps}}{data.frame, all calculated bootstraps}
 
-\item{\code{sn}}{list, contains sn formatted data if calculated}
-
 \item{\code{calced_stats}}{list, contains information on what statistics have been
 calculated for which facets}
 

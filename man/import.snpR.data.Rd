@@ -203,8 +203,6 @@ individual sample.
 data (see \code{\link{calc_pairwise_ld}} for more information).
 \item window.bootstraps: data.frame/table containing all calculated
 bootstraps for sliding window statistics.
-\item sn: list containing "sn",
-sn formatted data, and "type" type of interpolation.
 \item calced_stats:
 Named list of named character vectors that tracks the calculated statistics
 for each facet (see \code{\link{calc_genetic_distances}} for more
