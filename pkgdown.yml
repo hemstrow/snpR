@@ -3,7 +3,7 @@ pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
   snpR_introduction: snpR_introduction.html
-last_built: 2026-12-09T21:27Z
+last_built: 2026-12-09T23:10Z
 urls:
   reference: https://hemstrow.github.io/snpR/reference
   article: https://hemstrow.github.io/snpR/articles
