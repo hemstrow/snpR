@@ -598,10 +598,10 @@ import.snpR.data <- function(genotypes, snp.meta = NULL, sample.meta = NULL, mDa
   
   #============sanity checks and prep========
   if(is.null(snp.meta)){
-    snp.meta <- data.frame(snpID = paste0("snp", 1:nrow(genotypes)))
+    snp.meta <- data.table(snpID = paste0("snp", 1:nrow(genotypes)))
   }
   if(is.null(sample.meta)){
-    sample.meta <- data.frame(sampID = paste0("samp", 1:ncol(genotypes)))
+    sample.meta <- data.table(sampID = paste0("samp", 1:ncol(genotypes)))
   }
   
   # check mdat and genotype format -- only do the first sample to save on processing speed
@@ -645,7 +645,7 @@ import.snpR.data <- function(genotypes, snp.meta = NULL, sample.meta = NULL, mDa
     
     if(ncol(genotypes) == 1){
       genotypes <- genotypes[order(snp.meta$position),]
-      genotypes <- as.data.frame(genotypes, stringsAsFactors = FALSE)
+      genotypes <- as.data.table(genotypes, stringsAsFactors = FALSE)
     }
     else{
       genotypes <- genotypes[order(snp.meta$position),]
@@ -670,9 +670,23 @@ import.snpR.data <- function(genotypes, snp.meta = NULL, sample.meta = NULL, mDa
   }
   
   # fix factors
-  sample.meta <- dplyr::mutate_if(.tbl = sample.meta, is.factor, as.character)
-  snp.meta <- dplyr::mutate_if(.tbl = snp.meta, is.factor, as.character)
-  genotypes <- dplyr::mutate_if(.tbl = genotypes, is.factor, as.character)
+  sample.meta <- as.data.table(sample.meta)
+  snp.meta <- as.data.table(snp.meta)
+  genotypes <- as.data.table(genotypes)
+  col_factor_fix <- function(x){
+    for(i in 1:ncol(x)){
+      if(is.factor(x[[i]])){
+        set(x, j = i, value = as.character(x[[i]]))
+      }
+    }
+    return(x)
+  }
+  sample.meta <- col_factor_fix(sample.meta)
+  snp.meta <- col_factor_fix(snp.meta)
+  genotypes <- col_factor_fix(genotypes)
+  # sample.meta <- dplyr::mutate_if(.tbl = sample.meta, is.factor, as.character)
+  # snp.meta <- dplyr::mutate_if(.tbl = snp.meta, is.factor, as.character)
+  # genotypes <- dplyr::mutate_if(.tbl = genotypes, is.factor, as.character)
   
   #===========format and calculate some basics=========
   rownames(genotypes) <- 1:nrow(genotypes)

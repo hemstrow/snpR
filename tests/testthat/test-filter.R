@@ -150,10 +150,10 @@ test_that("min_ind", {
 test_that("min_loci", {
   # correct removed
   check <- filter_snps(.internal.data$test_snps, min_loci = .9, re_run = FALSE, verbose = FALSE)
-  check <- row.names(sample.meta(check))
+  check <- sample.meta(check)$.sample.id
   
-  comp <- colSums(.internal.data$test_snps != "NN")/nrow(.internal.data$test_snps)
-  comp <- row.names(sample.meta(.internal.data$test_snps)[comp >= .9,])
+  comp <- colSums(genotypes(.internal.data$test_snps) != "NN")/nrow(.internal.data$test_snps)
+  comp <- sample.meta(.internal.data$test_snps)[comp >= .9,]$.sample.id
   
   expect_equal(comp, check)
 })

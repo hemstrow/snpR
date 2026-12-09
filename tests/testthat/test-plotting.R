@@ -44,10 +44,10 @@ test_that("structure",{
                           method = "structure", structure_path = str_path, clumpp = FALSE, strip_col_names = "p$", cleanup = FALSE)
   
   sf <- list.files(".", "structure_outfile")
-  p_cat2 <- plot_structure(sf, facet = sample.meta(stickSNPs[pop = c("ASP", "PAL")])$pop,
-                           k = 2:3)
-  p_cat3 <- plot_structure("structure_outfile", facet = sample.meta(stickSNPs[pop = c("ASP", "PAL")])$pop,
-                           k = 2:3)
+  expect_warning(p_cat2 <- plot_structure(sf, facet = sample.meta(stickSNPs[pop = c("ASP", "PAL")])$pop,
+                           k = 2:3), "do not end")
+  expect_warning(p_cat3 <- plot_structure("structure_outfile", facet = sample.meta(stickSNPs[pop = c("ASP", "PAL")])$pop,
+                           k = 2:3), "do not end")
   expect_identical(p_cat2$plot_data[,-1],
                    p_cat3$plot_data[,-1])
   
@@ -117,6 +117,8 @@ test_that("clumpp",{
   qa <- data.table::fread("qfiles/pop-both/pop_K2-combined-merged.txt", fill = TRUE)
   expect_true(nrow(qa) == sum(summarize_facets(stickSNPs, "pop")$pop[c("ASP", "PAL")])) # merged is the output
   
+
+  
   # check that we error if there are existing files! Note that this block will all be run as non-interactive when tested
   # automatically--interactive runs will hang here and wait for a prompt--enter "n" to pass this test!
   expect_error(p <- plot_structure(stickSNPs[pop = c("ASP", "PAL")], "pop", k = 2:3, clumpp = TRUE,
@@ -174,6 +176,7 @@ test_that("clumpp",{
     fq <- list.files(".", paste0("structure_outfile_k", i))
     qlist[[i - 1]] <-.readQ(fq)
   }
+  unlink("qfiles", recursive = TRUE)
   expect_no_error(.make_it_quiet(p <- plot_structure(qlist, k = 2:3, reps = 2, clumpp_path = clumpp_path)))
   # check that this all looks OK.
   expect_true(all(file.exists(c("qfiles/pop_K2/", "qfiles/pop_K3/", "qfiles/pop-both/"))))
@@ -195,8 +198,11 @@ test_that("clumpp",{
   qa <- data.table::fread("qfiles/pop-both/pop_K2-combined-merged.txt", fill = TRUE)
   expect_true(nrow(qa) == sum(summarize_facets(stickSNPs, "pop")$pop[c("ASP", "PAL")])) # merged is the output
   
+  file.remove(c("mainparams", "extraparams", "seed.txt", "structure_infile", list.files(pattern = "structure_outfile_k")))
+  unlink("qfiles", recursive = TRUE)
   
- })
+})
+
 test_that("misc_plot_structure",{
   skip_on_cran();
   skip_if_not_installed("LEA")
