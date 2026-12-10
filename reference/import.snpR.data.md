@@ -251,9 +251,6 @@ accessable with the 'at' symbol operator. Slots are as follows:
 - window.bootstraps: data.frame/table containing all calculated
   bootstraps for sliding window statistics.
 
-- sn: list containing "sn", sn formatted data, and "type" type of
-  interpolation.
-
 - calced_stats: Named list of named character vectors that tracks the
   calculated statistics for each facet (see
   [`calc_genetic_distances`](https://hemstrow.github.io/snpR/reference/calc_genetic_distances.md)

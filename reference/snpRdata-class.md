@@ -87,10 +87,6 @@ the constructor function for this object class.
 
   data.frame, all calculated bootstraps
 
-- `sn`:
-
-  list, contains sn formatted data if calculated
-
 - `calced_stats`:
 
   list, contains information on what statistics have been calculated for
