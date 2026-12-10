@@ -48,9 +48,34 @@ NULL
     errors <- c(errors, msg)
   }
 
-  # check that the facet meta and snp meta column names match
-  if(!identical(colnames(object@snp.meta), colnames(object@facet.meta)[-c(1:3)])){
-    errors <- c(errors, "Column names in the snp.meta and stored metadata for facets do not match. This is likely due to later change of the snp metadata which added or changed column names but didn't change facet.meta column names. Please re-initialize the snpRdata object using the metadata you require. This error should typically not appear.\n")
+  # check that the facet meta carries the key columns it needs. facet.meta only
+  # stores facet, subfacet, facet.type, and .snp.id (snp metadata is joined back by
+  # .snp.id when needed). Objects saved with the older "wide" layout, which also
+  # held a copy of snp.meta, are accepted here and converted by .upgrade_snpRdata().
+  if(nrow(object@facet.meta) > 0){
+    key.cols <- c("facet", "subfacet", "facet.type", ".snp.id")
+    if(!all(key.cols %in% colnames(object@facet.meta))){
+      errors <- c(errors, paste0("Internal facet.meta is missing required columns: ",
+                                 paste0(key.cols[!key.cols %in% colnames(object@facet.meta)], collapse = ", "),
+                                 ". This is a developer issue; please report on the github issues page with a reproducable example.\n"))
+    }
+    else if(!all(object@facet.meta$.snp.id %in% object@snp.meta$.snp.id)){
+      errors <- c(errors, "Internal facet.meta contains unexpected .snp.ids. This is a developer issue; please report on the github issues page with a reproducable example.\n")
+    }
+  }
+
+  # pairwise.stats uses the same idea: facet, comparison, and .snp.id key columns
+  # (older "wide" objects, which also carry snp.meta columns, are accepted).
+  if(nrow(object@pairwise.stats) > 0){
+    pkey.cols <- c("facet", "comparison", ".snp.id")
+    if(!all(pkey.cols %in% colnames(object@pairwise.stats))){
+      errors <- c(errors, paste0("The stored pairwise statistics are missing required columns: ",
+                                 paste0(pkey.cols[!pkey.cols %in% colnames(object@pairwise.stats)], collapse = ", "),
+                                 ". This is a developer issue; please report on the github issues page with a reproducable example.\n"))
+    }
+    else if(!all(object@pairwise.stats$.snp.id %in% object@snp.meta$.snp.id)){
+      errors <- c(errors, "Internal pairwise.stats contains unexpected .snp.ids. This is a developer issue; please report on the github issues page with a reproducable example.\n")
+    }
   }
 
   warns <- character()
@@ -690,21 +715,21 @@ import.snpR.data <- function(genotypes, snp.meta = NULL, sample.meta = NULL, mDa
   gs <- .tabulate_genotypes(genotypes, mDat = mDat, verbose = verbose)
 
   x <- methods::new("snpRdata", .Data = genotypes, sample.meta = sample.meta, snp.meta = snp.meta,
-                    facet.meta = cbind(data.frame(facet = rep(".base", nrow(gs$gs)),
-                                                  subfacet = rep(".base", nrow(gs$gs)),
-                                                  facet.type = rep(".base", nrow(gs$gs)),
-                                                  stringsAsFactors = FALSE),
-                                       snp.meta),
+                    facet.meta = data.frame(facet = rep(".base", nrow(gs$gs)),
+                                            subfacet = rep(".base", nrow(gs$gs)),
+                                            facet.type = rep(".base", nrow(gs$gs)),
+                                            .snp.id = snp.meta$.snp.id,
+                                            stringsAsFactors = FALSE),
                     geno.tables = gs,
                     mDat = mDat,
                     ploidy = 2,
                     bi_allelic = TRUE,
                     data.type = "genotypic",
-                    stats = cbind(data.table::data.table(facet = rep(".base", nrow(gs$gs)),
-                                                         subfacet = rep(".base", nrow(gs$gs)),
-                                                         facet.type = rep(".base", nrow(gs$gs)),
-                                                         stringsAsFactors = FALSE),
-                                  snp.meta),
+                    stats = data.table::data.table(facet = rep(".base", nrow(gs$gs)),
+                                                   subfacet = rep(".base", nrow(gs$gs)),
+                                                   facet.type = rep(".base", nrow(gs$gs)),
+                                                   .snp.id = snp.meta$.snp.id,
+                                                   stringsAsFactors = FALSE),
                     snp.form = nchar(genotypes[1,1]), row.names = rownames(genotypes),
                     facets = ".base",
                     facet.type = ".base",
@@ -942,6 +967,7 @@ get.snpR.stats <- function(x, facets = NULL, stats = "single", bootstraps = FALS
   if(!is.snpRdata(x)){
     stop("x must be a snpRdata object.\n")
   }
+  x <- .upgrade_snpRdata(x) # old objects carried a copy of snp.meta in facet.meta and stats
   
   if(is.null(facets[1])){
     facets <- ".base"
@@ -1040,7 +1066,7 @@ get.snpR.stats <- function(x, facets = NULL, stats = "single", bootstraps = FALS
       keep.cols <- colnames(y)[keep.cols]
       
       good.cols <- keep.cols[which(keep.cols %in% c("facet", "subfacet", "snp.facet", "snp.subfacet", "comparison", "pop", "sigma", "step", "nk.status", "gaussian", "triple_sigma", "n_snps",
-                                                    colnames(x@facet.meta), colnames(sample.meta(x))))]
+                                                    colnames(x@facet.meta), colnames(x@snp.meta), colnames(sample.meta(x))))]
       grep.cols <- numeric(0)
       for(i in 1:length(col_pattern)){
         grep.cols <- c(grep.cols, grep(col_pattern[i], colnames(y)))
@@ -1069,7 +1095,15 @@ get.snpR.stats <- function(x, facets = NULL, stats = "single", bootstraps = FALS
     if(all(colnames(y)[keep.cols] %in% c("facet", "subfacet", "snp.facet", "snp.subfacet", ".snp.id", "comparison"))){
       return(NULL)
     }
-    return(as.data.frame(.fix..call(y[keep.rows, ..keep.cols]), stringsAsFactors = FALSE))
+    out <- as.data.frame(.fix..call(y[keep.rows, ..keep.cols]), stringsAsFactors = FALSE)
+    
+    # per-snp tables only store key columns (facet, subfacet, .snp.id, etc.). Join the
+    # snp metadata back in so results look the same as they always have. Only the rows
+    # being returned are joined.
+    if(type == "standard" && ".snp.id" %in% colnames(out)){
+      out <- .attach_snp_meta(out, x)
+    }
+    return(out)
   }
   
   extract.LD <- function(y, facets){

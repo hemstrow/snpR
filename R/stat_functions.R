@@ -1108,14 +1108,14 @@ calc_global_fst <- function(x, facets, boot = FALSE, boot_par = FALSE, zfst = FA
     else{
       if(bi_allelic){
         if(is.null(rac)){
-          rac <- cbind(x@facet.meta, as.matrix(x@geno.tables$as), ho = x@stats$ho)
+          rac <- cbind(.attach_snp_meta(x@facet.meta, x), as.matrix(x@geno.tables$as), ho = x@stats$ho)
         }
         real_out <- func(rac[which(rac$facet == facet),], method, ofacet, ac_cols = which(colnames(rac) %in% colnames(x@geno.tables$as)), meta_colnames = colnames(snp.meta(x)))
         real_wm <- one_wm(real_out, other_facets)
       }
       else{
         if(is.null(rac)){
-          rac <- cbind(x@facet.meta, as.matrix(x@geno.tables$as), as.matrix(x@geno.tables$gs))
+          rac <- cbind(.attach_snp_meta(x@facet.meta, x), as.matrix(x@geno.tables$as), as.matrix(x@geno.tables$gs))
         }
         real_out <- func(rac[which(rac$facet == facet),], method, facet, 
                          ac_cols = which(colnames(rac) %in% colnames(x@geno.tables$as)), 
@@ -1542,15 +1542,15 @@ calc_fis <- function(x, facets = NULL,
     # way more complicated, need to get individual ho per-allele
     ho <- .allelic_heterozygosity(as.matrix(x@geno.tables$gs)[keeps,, drop = FALSE],
                                   snp_form = x@snp.form)
-    mcols <- c("facet", "subfacet", "facet.type", colnames(x@snp.meta))
+    mcols <- .facet_key_cols
     
-    ho <- cbind(.fix..call(x@stats[keeps,..mcols]), ho)
+    ho <- cbind(.attach_snp_meta(.fix..call(x@stats[keeps,..mcols]), x), ho)
   }
   
   
   # run for the real data
   real <- one_run(x, 
-                  cbind(data.table::as.data.table(x@facet.meta[keeps,]), 
+                  cbind(.attach_snp_meta(data.table::as.data.table(x@facet.meta[keeps,]), x), 
                         data.table::as.data.table(as.matrix(x@geno.tables$as))[keeps,,drop=FALSE]), 
                   ho, 
                   ofacets)
@@ -4859,7 +4859,7 @@ calc_he <- function(x, facets = NULL){
     out$he <- he_func_bi(maf = out)
     ft <- .check.snpR.facet.request(x, facets, return.type = TRUE)
     out$facet.type <- ft[[2]][match(out$facet, ft[[1]])]
-    out <- out[,c("facet", "subfacet", "facet.type", colnames(snp.meta(x)), "he")]
+    out <- out[,c("facet", "subfacet", "facet.type", ".snp.id", "he")]
   }
   # non bi_allelic, need as but still easy
   else{
@@ -5207,7 +5207,8 @@ calc_abba_baba <- function(x, facet, p1, p2, p3, jackknife = FALSE, jackknife_pa
       x@facet.meta$subfacet %in% c(p1, p2, p3)
     
     if(adjusted_task_row[2] != ".base"){
-      paste_cols <- .paste.by.facet(x@facet.meta, unlist(.split.facet(adjusted_task_row[2])), ".")
+      snp.facet.cols <- unlist(.split.facet(adjusted_task_row[2]))
+      paste_cols <- .paste.by.facet(.attach_snp_meta(x@facet.meta, x, cols = snp.facet.cols), snp.facet.cols, ".")
       
       select <- select & paste_cols == adjusted_task_row[3]
     }
@@ -5217,7 +5218,7 @@ calc_abba_baba <- function(x, facet, p1, p2, p3, jackknife = FALSE, jackknife_pa
   }
   
   bind_meta <- function(x, select){
-    return(cbind(x@facet.meta[select,], as.matrix(x@geno.tables$as[select,])))
+    return(cbind(.attach_snp_meta(x@facet.meta[select,], x), as.matrix(x@geno.tables$as[select,])))
   }
   
   #============prepare input data=======
@@ -5443,8 +5444,10 @@ calc_prop_poly <- function(x, facets = NULL){
     sample.levs.to.run <- paste0(usl[[i]], collapse = ".")
     sample.levs.to.run <- unlist(sample.levs[which(psl == sample.levs.to.run)])
     matches <- which(x@facet.meta$facet %in% sample.levs.to.run)
-    col.matches <- which(colnames(x@facet.meta) %in% c("facet", "subfacet", .split.facet(usl[[i]])[[1]]))
-    output[[i]] <- func(cbind(x@facet.meta[matches, col.matches], as.matrix(x@geno.tables$as[matches,])))
+    snp.facet.cols <- .split.facet(usl[[i]])[[1]]
+    meta <- .attach_snp_meta(x@facet.meta[matches,, drop = FALSE], x, cols = snp.facet.cols)
+    col.matches <- which(colnames(meta) %in% c("facet", "subfacet", snp.facet.cols))
+    output[[i]] <- func(cbind(meta[, col.matches], as.matrix(x@geno.tables$as[matches,])))
   }
   
   output <- dplyr::bind_rows(output)
@@ -6093,7 +6096,7 @@ calc_allelic_richness <- function(x, facets = NULL, g = 0){
   ar <- .apply.snpR.facets(x, fun = .richness_parts, facets, req = "meta.gs", private = FALSE, alleles = colnames(x@geno.tables$as), g = g)
   
   # update
-  keep.cols <- c("facet", "subfacet", "facet.type", colnames(snp.meta(x)), "g", "richness")
+  keep.cols <- c("facet", "subfacet", "facet.type", ".snp.id", "g", "richness")
   x <- .merge.snpR.stats(x, .fix..call(ar[,..keep.cols]))
   
   ## weighted means, weighting by g this time
@@ -6241,13 +6244,13 @@ calc_seg_sites <- function(x, facets = NULL, rarefaction = TRUE, g = 0){
   
   if(rarefaction){
     colnames(gs)[which(colnames(gs) == ".g")] <- "g_prob_seg"
-    keep_cols <- c("facet", "subfacet", colnames(snp.meta(x)), "g_prob_seg", "prob_seg", "prob_seg_var")
+    keep_cols <- c("facet", "subfacet", ".snp.id", "g_prob_seg", "prob_seg", "prob_seg_var")
     x <- .merge.snpR.stats(x, .fix..call(gs[,..keep_cols]))
   }
   else{
     as$poly <- as.numeric(as$poly)
     colnames(as)[which(colnames(as) == "poly")] <- "prob_seg"
-    keep_cols <- c("facet", "subfacet", colnames(snp.meta(x)), "prob_seg")
+    keep_cols <- c("facet", "subfacet", ".snp.id", "prob_seg")
     x <- .merge.snpR.stats(x, .fix..call(as[,..keep_cols]))
   }
   
@@ -7019,7 +7022,7 @@ calc_pid <- function(x, facets = NULL){
   PID$snp.facet <- ".base"
   PID$snp.subfacet <- ".base"
   x <- .merge.snpR.stats(x, PID, type = "weighted.means")
-  keep.cols <- c("facet", "subfacet", colnames(snp.meta(x)), "PID", "PIDsib")
+  keep.cols <- c("facet", "subfacet", ".snp.id", "PID", "PIDsib")
   keep.cols <- keep.cols[which(keep.cols %in% colnames(maf))]
   x <- .fix..call(.merge.snpR.stats(x, maf[,..keep.cols]))
   

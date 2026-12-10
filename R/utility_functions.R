@@ -83,7 +83,7 @@ subset_snpR_data <- function(x, .snps = 1:nsnps(x), .samps = 1:nsamps(x), ..., .
   .argnames <- match.call()
   .argnames <- as.list(.argnames)
   .argnames <- .argnames[-1]
-  
+
   nbi_al <- !.is.bi_allelic(x)
 
   .is.facet <- which(!names(.argnames) %in% c("x", ".snps", ".samps", ".facets", ".subfacets", ".snp.facets", ".snp.subfacets"))
@@ -2283,7 +2283,7 @@ format_snps <- function(x, output = "snpRdata", facets = NULL, n_samp = NA,
       }
     }
     else{
-      rdata <- cbind(x@facet.meta[x@facet.meta$facet %in% facets,],
+      rdata <- cbind(.attach_snp_meta(x@facet.meta[x@facet.meta$facet %in% facets,], x),
                      ac.dat)
       if(output == "hapmap"){
         rdata <- dplyr::arrange(rdata, facet, subfacet, .snp.id)

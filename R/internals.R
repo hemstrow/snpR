@@ -12,6 +12,99 @@ is.snpRdata <- function(x){
   return(methods::is(x, "snpRdata"))
 }
 
+# ---- slim facet metadata -----------------------------------------------------
+# facet.meta and stats (per-snp, per-facet-level tables) store only these key
+# columns instead of a full copy of snp.meta for every snp x facet level row.
+# Full snp metadata is joined back on demand by .snp.id (see .attach_snp_meta).
+.facet_key_cols <- c("facet", "subfacet", "facet.type", ".snp.id")
+# pairwise.stats (per-snp, per-comparison table) uses a similar slim layout.
+.pairwise_key_cols <- c("facet", "comparison", ".snp.id")
+
+# snp metadata columns (other than .snp.id) that a pairwise-style table is carrying
+.pairwise_snp_cols <- function(x){
+  return(setdiff(intersect(colnames(x@pairwise.stats), colnames(x@snp.meta)), ".snp.id"))
+}
+
+# Does x use the old "wide" layout, where facet.meta and stats carry a copy of
+# every snp.meta column? (Objects saved by earlier versions of snpR do.)
+.is_wide_layout <- function(x){
+  fm <- colnames(x@facet.meta)
+  
+  if(length(fm) > 0 && !all(fm %in% .facet_key_cols)){
+    return(TRUE)
+  }
+  
+  if(ncol(x@pairwise.stats) > 0 && length(.pairwise_snp_cols(x)) > 0){
+    return(TRUE)
+  }
+  return(FALSE)
+}
+
+# Convert an old "wide" snpRdata object (facet.meta and stats carrying copies of
+# snp.meta) to the slim layout.
+.upgrade_snpRdata <- function(x){
+  if(!.is_wide_layout(x)){return(x)}
+  
+  if(!all(colnames(x@facet.meta) %in% .facet_key_cols)){
+    x@facet.meta <- as.data.frame(x@facet.meta)[, .facet_key_cols, drop = FALSE]
+  }
+  
+  # pairwise.stats layout was facet, comparison, <snp.meta>, .snp.id, <stats>
+  if(ncol(x@pairwise.stats) > 0){
+    drop <- .pairwise_snp_cols(x)
+    if(length(drop) > 0){
+      x@pairwise.stats <- data.table::as.data.table(x@pairwise.stats)
+      x@pairwise.stats <- x@pairwise.stats[, setdiff(colnames(x@pairwise.stats), drop), with = FALSE]
+    }
+  }
+  
+  # in stats, layout was facet, subfacet, facet.type, <snp.meta>, .snp.id, <stats>
+  if(ncol(x@stats) > 0 && ".snp.id" %in% colnames(x@stats) && 
+     any(!colnames(x@stats)[seq_len(which(colnames(x@stats) == ".snp.id"))] %in% .facet_key_cols)){
+    id.col <- which(colnames(x@stats) == ".snp.id")
+    keep <- c(match(c("facet", "subfacet", "facet.type"), colnames(x@stats)), id.col, 
+              seq_len(ncol(x@stats))[seq_len(ncol(x@stats)) > id.col])
+    keep <- keep[!is.na(keep)]
+    x@stats <- x@stats[, keep, with = FALSE]
+  }
+  return(x)
+}
+
+# Join snp metadata back onto a table that only carries .snp.id for user facing
+# or specific needs.
+#
+# @param df data.frame. Data to append to. Must have a .snp.id column. 
+# @param x snpRdata object
+# @param cols character or NULL, default NULL. Specific columns to append, all 
+#  on NULL.
+.attach_snp_meta <- function(df, x, cols = NULL){
+  sm <- x@snp.meta
+  if(is.null(cols)){
+    cols <- colnames(sm)[colnames(sm) != ".snp.id"]
+  }
+  cols <- cols[cols %in% colnames(sm) & cols != ".snp.id" & !cols %in% colnames(df)]
+  if(length(cols) == 0){return(df)}
+  
+  idx <- match(df$.snp.id, sm$.snp.id)
+  add <- lapply(cols, function(cn) sm[[cn]][idx])
+  names(add) <- cols
+  add <- data.table::as.data.table(add)
+  
+  was.dt <- data.table::is.data.table(df)
+  pos <- which(colnames(df) == ".snp.id")
+  if(length(pos) == 0){pos <- ncol(df) + 1}
+  before <- seq_len(ncol(df)) < pos
+  
+  out <- cbind(data.table::as.data.table(df)[, which(before), with = FALSE],
+               add,
+               data.table::as.data.table(df)[, which(!before), with = FALSE])
+  if(!was.dt){
+    out <- as.data.frame(out, stringsAsFactors = FALSE)
+    attr(out, "row.names") <- attr(df, "row.names") # keep the row names of the input
+  }
+  return(out)
+}
+
 # Add facets to snpRdata objects
 # 
 # Adds facets to snpRdata objects, following the rules described in
@@ -25,6 +118,7 @@ is.snpRdata <- function(x){
   #===========================binding issues for unquoted variables============
   .snp.id <- facet <- subfacet <- NULL
   
+  x <- .upgrade_snpRdata(x) # upgrade any old objects to the slim metadata format.
   
   if(is.null(facets[1])){return(x)}
   facets <- .check.snpR.facet.request(x, facets)
@@ -154,10 +248,11 @@ is.snpRdata <- function(x){
       }
       
       x@facet.meta <- rbind(x@facet.meta,
-                            cbind(data.frame(facet = rep(paste0(facets, collapse = "."), nrow(t.x)),
-                                             subfacet = rep(paste0(sample.opts[i,], collapse = "."), nrow(t.x)),
-                                             facet.type = rep("sample", nrow(t.x)), stringsAsFactors = F),
-                                  x@snp.meta))
+                            data.frame(facet = rep(paste0(facets, collapse = "."), nrow(t.x)),
+                                       subfacet = rep(paste0(sample.opts[i,], collapse = "."), nrow(t.x)),
+                                       facet.type = rep("sample", nrow(t.x)),
+                                       .snp.id = x@snp.meta$.snp.id,
+                                       stringsAsFactors = F))
     }
     
 
@@ -187,7 +282,7 @@ is.snpRdata <- function(x){
   
 
   # add in dummy rows to stats
-  sm <- data.table::as.data.table(x@facet.meta[x@facet.meta$facet %in% added.facets, c("facet", "subfacet", "facet.type", colnames(x@snp.meta))])
+  sm <- data.table::as.data.table(x@facet.meta[x@facet.meta$facet %in% added.facets, .facet_key_cols])
   if(ncol(x@stats) - ncol(sm) > 0){
     sm <- cbind(sm, matrix(NA, nrow(sm), ncol(x@stats) - ncol(sm)))
   }
@@ -441,6 +536,8 @@ is.snpRdata <- function(x){
 #
 # @author William Hemstrom
 .apply.snpR.facets <- function(x, facets = NULL, req, fun, case = "ps", par = FALSE, ..., stats.type = "all", response = NULL, maf = FALSE, interpolate = NULL, verbose = FALSE){
+  
+  x <- .upgrade_snpRdata(x) # old objects carried a copy of snp.meta in facet.meta and stats
 
   if(!is.null(facets)){
     if(facets[1] == "all"){
@@ -521,6 +618,9 @@ is.snpRdata <- function(x){
       else{
         gs <- format_snps(x, "ac", pheno.facets)
         gs <- gs[,-which(colnames(gs) %in% c("n_total", "n_alleles"))]
+        # format_snps returns the full snp metadata, but only the key columns are needed
+        # (and counted via ncol(x@facet.meta) below)
+        gs <- gs[,!colnames(gs) %in% setdiff(colnames(x@snp.meta), ".snp.id"), drop = FALSE]
       }
       
       # initialize outputs
@@ -822,7 +922,7 @@ is.snpRdata <- function(x){
       if(req == "meta.as"){
         stats_to_use <- x@geno.tables$as
         task.list <- .get.task.list(x, facets)
-        meta.to.use <- x@facet.meta
+        meta.to.use <- .attach_snp_meta(x@facet.meta, x) # kernels use snp metadata (position, snp facets, etc.)
       }
       else{
         if(stats.type == "stats"){
@@ -847,7 +947,7 @@ is.snpRdata <- function(x){
           ## save
           stats_to_use <- stats_to_use[,numeric.cols, with = FALSE]
           task.list <- .get.task.list(x, facets)
-          meta.to.use <- x@facet.meta
+          meta.to.use <- .attach_snp_meta(x@facet.meta, x) # kernels use snp metadata (position, snp facets, etc.)
           
         }
         else{
@@ -863,6 +963,7 @@ is.snpRdata <- function(x){
           
           # re-order the meta and save
           meta.to.use <- as.data.frame(x@pairwise.stats[,1:which(colnames(x@pairwise.stats) == ".snp.id")])
+          meta.to.use <- .attach_snp_meta(meta.to.use, x) # kernels use snp metadata (position, snp facets, etc.)
           facet.cols <- which(colnames(meta.to.use) == "facet")
           facet.cols <- c(facet.cols, which(colnames(meta.to.use) == "comparison"))
           n.col.ord <- c(facet.cols, (1:ncol(meta.to.use))[-facet.cols])
@@ -1010,6 +1111,8 @@ is.snpRdata <- function(x){
 .merge.snpR.stats <- function(x, stats, type = "stats"){
   .snp.id <- facet <- subfacet <- comparison <- NULL
   
+  x <- .upgrade_snpRdata(x) # old objects carried a copy of snp.meta in facet.meta and stats
+  
   # note: not my code, pulled from:
   # https://stackoverflow.com/questions/51263678/r-combine-arbitrary-lists-element-by-element-with-respect-to-matched-names
   # should work at all depths?
@@ -1033,6 +1136,15 @@ is.snpRdata <- function(x){
   }
   
   if(type == "stats"){
+    # per-snp stats only store the key columns (facet, subfacet, facet.type, .snp.id).
+    # Drop any copies of snp metadata that a calculation carried along; they can be
+    # joined back from snp.meta by .snp.id when needed.
+    snp.cols <- setdiff(intersect(colnames(stats), colnames(x@snp.meta)), ".snp.id")
+    if(length(snp.cols) > 0){
+      stats <- data.table::as.data.table(stats)
+      stats <- stats[, setdiff(colnames(stats), snp.cols), with = FALSE]
+    }
+    
     # merge and return
     meta.cols <- c(colnames(stats)[1:(which(colnames(stats) == ".snp.id"))], colnames(x@snp.meta))
     starter.meta <- c("facet", "subfacet", "facet.type")
@@ -1040,9 +1152,18 @@ is.snpRdata <- function(x){
     x@stats <- n.s
   }
   else if(type == "pairwise"){
+    # pairwise stats only store the key columns (facet, comparison, .snp.id). Drop any
+    # copies of snp metadata that a calculation carried along; they can be joined back
+    # from snp.meta by .snp.id when needed.
+    stats <- data.table::as.data.table(stats)
+    snp.cols <- setdiff(intersect(colnames(stats), colnames(x@snp.meta)), ".snp.id")
+    if(length(snp.cols) > 0){
+      stats <- stats[, setdiff(colnames(stats), snp.cols), with = FALSE]
+    }
+    
     # merge and return
-    meta.cols <- c(colnames(stats)[1:(which(colnames(stats) == "comparison"))], colnames(x@snp.meta))
-    starter.meta <- meta.cols
+    meta.cols <- unique(c(colnames(stats)[1:(which(colnames(stats) == "comparison"))], ".snp.id"))
+    starter.meta <- unique(c("facet", "comparison", setdiff(meta.cols, c("facet", "comparison", ".snp.id")), ".snp.id"))
     n.s <- .smart.merge(stats, x@pairwise.stats, meta.cols, starter.meta)
     x@pairwise.stats <- n.s
   }
@@ -1130,7 +1251,7 @@ is.snpRdata <- function(x){
     x@pop.stats <- .smart.merge(stats, x@pop.stats, meta.names, starter.meta)
   }
   else if(type == "weighted.means"){
-    meta.names <- c("facet", "subfacet", "snp.facet", "snp.subfacet", colnames(x@facet.meta)[-c(1:3, ncol(x@facet.meta))])
+    meta.names <- c("facet", "subfacet", "snp.facet", "snp.subfacet", setdiff(colnames(x@snp.meta), ".snp.id"))
     starter.meta <- meta.names
     x@weighted.means <- .smart.merge(stats, x@weighted.means, meta.names, starter.meta)
   }
@@ -1923,10 +2044,15 @@ is.snpRdata <- function(x){
   task.list <- matrix("", ncol = 4, nrow = 0) # sample facet, sample subfacet, snp facet, snp.subfacet
   
   if(source == "stats"){
-    meta.to.use <- x@facet.meta
+    # only the snp metadata columns used as snp facets are needed here
+    snp.cols.needed <- intersect(unlist(.split.facet(facets)), colnames(x@snp.meta))
+    meta.to.use <- .attach_snp_meta(x@facet.meta, x, cols = snp.cols.needed)
   }
   else if (source == "pairwise.stats"){
-    meta.to.use <- as.data.frame(x@pairwise.stats, stringsAsFactors = F)
+    # only the key columns and any snp metadata columns used as snp facets are needed here
+    snp.cols.needed <- intersect(unlist(.split.facet(facets)), colnames(x@snp.meta))
+    meta.to.use <- as.data.frame(x@pairwise.stats[, .pairwise_key_cols, with = FALSE], stringsAsFactors = F)
+    meta.to.use <- .attach_snp_meta(meta.to.use, x, cols = snp.cols.needed)
     meta.to.use$subfacet <- meta.to.use$comparison
   }
   else if(source == "sample.meta"){

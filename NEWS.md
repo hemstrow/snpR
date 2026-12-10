@@ -2,6 +2,7 @@
 ## Features:
 ### Major
 * Added limited support for non-biallelic markers. The core function is `read_non_biallelic()`, with the standard `import.snpR.data()` and `read_vcf()` routing to this for support. This is still a test feature, so please report any bugs. Functions *should* say if they do not support bi-allelic markers when run.
+* Improved memory usage by stripping out some redundancy in internal storage (`.snp.id` is the only column saved in *internal* metadata outside of `@snp.meta` rather than the full snp metdata). Old `snpRdata` object *should* be automatically updated when processed. DISCLOSURE: While this is something I have planned for a while, it involved substantial checking across the entire package. I used an LLM to speed up this process so that I could actually release this update in a reasonable timeframe.
 
 ### Minor:
 * Implemented a much faster version of `calc_private` with rarefaction for larger datasets which includes the fixes in 1.2.14

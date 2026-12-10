@@ -105,6 +105,7 @@ test_that("snapclust",{
 test_that("clumpp",{
   skip_on_cran(); skip_on_ci()
   clumpp_path <- "C://usr/bin/CLUMPP.exe"
+  str_path <- "C://usr/bin/structure.exe"
   skip_if(!file.exists(clumpp_path))
   
   # run and check that the files have been generated.

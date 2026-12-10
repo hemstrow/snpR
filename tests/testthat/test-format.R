@@ -50,7 +50,7 @@ test_that("plink",{
   # genotypes
   format_snps(stickSNPs, "plink", outfile = "plink_test")
   expect_warning(check <- read_plink("plink_test"), " metadata columns contain unacceptable special")
-  expect_true(all(dplyr::arrange(stickSNPs@stats, chr, position)$major == dplyr::arrange(check@stats, chr, position)$major))
+  expect_true(all(dplyr::arrange(.attach_snp_meta(stickSNPs@stats, stickSNPs), chr, position)$major == dplyr::arrange(.attach_snp_meta(check@stats, check), chr, position)$major))
   
   # ped, fam, bim
   ## ped
@@ -73,7 +73,7 @@ test_that("plink",{
   
   ## bim
   bim <- data.table::fread("plink_test.bim")
-  minors <- stickSNPs@stats
+  minors <- .attach_snp_meta(stickSNPs@stats, stickSNPs)
   minors <- dplyr::arrange(minors, chr, position)
   expect_true(all(bim$V5 == minors$minor))
   expect_true(all(bim$V6 == minors$major))
